@@ -38,6 +38,7 @@ interface AppContextType {
   hasRegisteredUsers: boolean;
   isAuthenticated: boolean;
   addUser: (user: Omit<User, 'id' | 'productivityScore' | 'tasksCompletedThisMonth' | 'lastActive'>) => void;
+  setUserActive: (userId: string, active: boolean) => void;
   tasks: Task[];
   addTask: (task: Omit<Task, 'id' | 'code' | 'createdDate' | 'actualHours' | 'notes'>) => void;
   updateTask: (taskId: string, updates: Partial<Task>) => void;
@@ -664,6 +665,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     logActivity('Venta Eliminada', `Eliminó registro de venta ID ${id}`, 'sales');
   };
 
+  // Desactivar conserva el historial (ventas, metas, tareas) pero quita el acceso
+  // y lo saca de las tiendas asignadas. Reactivar devuelve el acceso.
+  const setUserActive = (userId: string, active: boolean) => {
+    const target = users.find(u => u.id === userId);
+    if (!target || userId === currentUser.id) return;
+
+    const updatedUser: User = active
+      ? { ...target, active: true, deactivatedAt: undefined }
+      : { ...target, active: false, deactivatedAt: new Date().toISOString(), storeIds: [] };
+    setUsers(prev => prev.map(u => (u.id === userId ? updatedUser : u)));
+    persistRecord('users', updatedUser);
+
+    if (!active) {
+      setStores(prev => prev.map(s => {
+        if (!s.assignedSellerIds?.includes(userId)) return s;
+        const updated = { ...s, assignedSellerIds: s.assignedSellerIds.filter(id => id !== userId) };
+        persistRecord('stores', updated);
+        return updated;
+      }));
+    }
+
+    logActivity(
+      active ? 'Colaborador Reactivado' : 'Colaborador Desactivado',
+      `${active ? 'Reactivó' : 'Desactivó'} a ${target.name}${active ? '' : ' (ya no trabaja en Stoners; se conserva su historial)'}`,
+      target.department
+    );
+  };
+
   const addStore = (storeData: Omit<Store, 'id'>) => {
     const newStore: Store = {
       ...storeData,
@@ -750,6 +779,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hasRegisteredUsers,
         isAuthenticated: Boolean(apiSessionToken && currentUser.id !== BOOTSTRAP_USER.id),
         addUser,
+        setUserActive,
         tasks,
         addTask,
         updateTask,

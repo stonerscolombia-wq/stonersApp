@@ -143,7 +143,7 @@ export const StoreList: React.FC = () => {
   };
 
   // Get eligible sellers list (role === 'vendedor' or sales department)
-  const sellersList = users.filter(u => u.role === 'vendedor' || u.department === 'sales' || u.role === 'admin');
+  const sellersList = users.filter(u => u.active !== false).filter(u => u.role === 'vendedor' || u.department === 'sales' || u.role === 'admin');
 
   return (
     <div className="space-y-6">
