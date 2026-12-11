@@ -33,6 +33,8 @@ export interface User {
   phone?: string;
   pinCode?: string;
   storeIds?: string[]; // Tiendas asignadas al vendedor
+  active?: boolean; // false = ya no trabaja en Stoners: sin acceso, se conserva su historial
+  deactivatedAt?: string;
 }
 
 export interface Subtask {

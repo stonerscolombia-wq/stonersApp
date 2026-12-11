@@ -134,7 +134,7 @@ export const AddSaleModal: React.FC<AddSaleModalProps> = ({
                 onChange={(e) => setSellerId(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               >
-                {users.map(u => (
+                {users.filter(u => u.active !== false).map(u => (
                   <option key={u.id} value={u.id}>
                     {u.name} ({u.role})
                   </option>

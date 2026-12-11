@@ -117,6 +117,8 @@ function verifyPin(pin: string, user: StoredUser): boolean {
   return Boolean(user.pinCode && pin === user.pinCode);
 }
 
+const INACTIVE_ACCOUNT_ERROR = 'Tu cuenta está desactivada. Habla con un administrador de Stoners.';
+
 function sanitizeUser(user: StoredUser): User {
   const { pinCode: _pinCode, pinHash: _pinHash, ...safeUser } = user;
   return safeUser;
@@ -211,6 +213,9 @@ async function startServer() {
     if (!existing && users.length > 0 && process.env.ALLOW_OPEN_SIGNUP !== 'true') {
       return res.status(403).json({ error: 'Tu cuenta no está registrada. Pide a un administrador que te agregue al equipo.' });
     }
+    if (existing && existing.active === false) {
+      return res.status(403).json({ error: INACTIVE_ACCOUNT_ERROR });
+    }
     const user: User = existing
       ? { ...existing, name: identity.name, avatar: identity.avatar || existing.avatar, lastActive: 'Ahora mismo' }
       : {
@@ -239,6 +244,9 @@ async function startServer() {
     if (!user || !verifyPin(pin, user)) {
       return res.status(401).json({ error: 'Correo o PIN incorrecto.' });
     }
+    if (user.active === false) {
+      return res.status(403).json({ error: INACTIVE_ACCOUNT_ERROR });
+    }
     res.json({ user: sanitizeUser(user), token: signSession(user) });
   }));
 
@@ -251,6 +259,8 @@ async function startServer() {
     if (!session) return res.status(401).json({ error: 'Sesión inválida o vencida.' });
     const actor = await findRecord<StoredUser>('users', session.sub);
     if (!actor) return res.status(401).json({ error: 'Sesión inválida o vencida.' });
+    // Un colaborador desactivado pierde el acceso de inmediato, aunque tenga una sesión abierta.
+    if (actor.active === false) return res.status(401).json({ error: INACTIVE_ACCOUNT_ERROR });
     res.locals.session = session;
     res.locals.actor = actor;
     next();
@@ -292,6 +302,9 @@ async function startServer() {
         ...(req.body.pinCode ? { pinHash: hashPin(String(req.body.pinCode)) } : existing?.pinHash ? { pinHash: existing.pinHash } : {}),
       };
       delete record.pinCode;
+      if (record.id === res.locals.actor.id && record.active === false) {
+        return res.status(400).json({ error: 'No puedes desactivar tu propia cuenta.' });
+      }
       record.role = normalizeUserRole(record.role);
       record.department = normalizeDepartment(record.department);
     }

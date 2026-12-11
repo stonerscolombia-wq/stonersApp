@@ -89,8 +89,13 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ onOpenAIModal }) => 
     if (isSellerOnly) {
       return users.filter(u => u.id === currentUser.id);
     }
-    return users;
-  }, [users, isSellerOnly, currentUser.id]);
+    // Los inactivos solo aparecen en los meses donde tienen ventas o metas (historial).
+    return users.filter(u =>
+      u.active !== false ||
+      rawMonthSales.some(s => s.sellerId === u.id) ||
+      rawMonthBudgets.some(b => b.sellerId === u.id)
+    );
+  }, [users, isSellerOnly, currentUser.id, rawMonthSales, rawMonthBudgets]);
 
   // Totals calculations
   const totalMonthBudget = useMemo(() => {
